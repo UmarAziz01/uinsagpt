@@ -1,0 +1,52 @@
+{
+  "report": {
+    "bm25": {
+      "hit@1": 0.5,
+      "hit@3": 0.5,
+      "hit@5": 0.5,
+      "mrr": 0.5
+    },
+    "hybrid": {
+      "hit@1": 0.5,
+      "hit@3": 0.5,
+      "hit@5": 0.5,
+      "mrr": 0.5
+    },
+    "n_pertanyaan": 4,
+    "n_chunk": 43053
+  },
+  "detail": [
+    {
+      "id": "qa_0001",
+      "pertanyaan": "Sebutkan program studi yang terkait dengan Dr. Hj. Muflikhatul Khoiroh, M.Ag.?",
+      "gold_url": "https://uinsa.ac.id/dosen/hj-muflikhatul-khoiroh",
+      "rank_bm25": 1,
+      "rank_dense": null,
+      "rank_hybrid": 1
+    },
+    {
+      "id": "qa_0002",
+      "pertanyaan": "Eh, tau nggak NIP-nya Bu Muflikhatul?",
+      "gold_url": "https://uinsa.ac.id/dosen/hj-muflikhatul-khoiroh",
+      "rank_bm25": 1,
+      "rank_dense": null,
+      "rank_hybrid": 1
+    },
+    {
+      "id": "qa_0003",
+      "pertanyaan": "Emang awalnya istilah generasi rame di bidang apa sih?",
+      "gold_url": "https://uinsa.ac.id/teori-generasi-pov-identitas-perkembangan",
+      "rank_bm25": null,
+      "rank_dense": null,
+      "rank_hybrid": null
+    },
+    {
+      "id": "qa_0004",
+      "pertanyaan": "Emang pengumuman lowongannya disebar lewat mana aja?",
+      "gold_url": "https://uinsa.ac.id/cara-daftar-perangkat-desa-2026",
+      "rank_bm25": null,
+      "rank_dense": null,
+      "rank_hybrid": null
+    }
+  ]
+}

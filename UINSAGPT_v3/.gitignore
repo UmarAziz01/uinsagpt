@@ -1,0 +1,23 @@
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+
+# Model dan embedding (dibuat ulang di Colab / lokal)
+models/*
+!models/README.md
+data/vectordb/
+*.npy
+*.pkl
+
+# Keluaran evaluasi
+results/*.log
+results/tmp*
+
+# Notebook
+.ipynb_checkpoints/
+
+# OS
+.DS_Store
+Thumbs.db

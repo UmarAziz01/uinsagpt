@@ -1,0 +1,14 @@
+# Salinan paket Colab - yang dipakai adalah UINSAGPT_v3_colab.zip
+UINSAGPT_v3_colab/
+
+# Artefak turunan (dibangun ulang oleh scripts/build_index.py)
+*.npy
+*.pkl
+
+__pycache__/
+*.py[cod]
+.ipynb_checkpoints/
+.venv/
+venv/
+.DS_Store
+Thumbs.db

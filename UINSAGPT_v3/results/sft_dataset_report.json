@@ -1,0 +1,140 @@
+{
+  "total": 312,
+  "grounded": 275,
+  "anchored": 89,
+  "ungrounded": [
+    {
+      "pertanyaan": "Apa akibat dari perasaan merasa di atas semuanya bagi seorang pemegang kuasa manajerial?",
+      "grounding": 0.0
+    },
+    {
+      "pertanyaan": "Prinsip 'tak serba menggurui' itu maksudnya gimana sih?",
+      "grounding": 0.33
+    },
+    {
+      "pertanyaan": "Berapa gelar yang didapat mahasiswa di program kerja sama UINSA dan University of Canberra?",
+      "grounding": 0.0
+    },
+    {
+      "pertanyaan": "Nilai-nilai apa yang ditanamkan program studi ini agar lulusan memiliki tanggung jawab etis yang tinggi?",
+      "grounding": 0.33
+    },
+    {
+      "pertanyaan": "Emang di prodi ini cuma diajarin hal teknis aja atau ada nilai moralnya juga?",
+      "grounding": 0.0
+    },
+    {
+      "pertanyaan": "Berapa jumlah lantai gedung yang menjadi sarana penunjang kegiatan belajar mahasiswa dan layanan akademik mahasiswa?",
+      "grounding": 0.0
+    },
+    {
+      "pertanyaan": "Gedungnya ada berapa lantai dan buat apa aja?",
+      "grounding": 0.0
+    },
+    {
+      "pertanyaan": "Siapa saja penulis buku Biologi Kesatuan dan Keragaman Makhluk Hidup?",
+      "grounding": 0.33
+    },
+    {
+      "pertanyaan": "Berapa nilai standar minimal kelulusan pada masing-masing materi ujian Ta'lim Al-Qur'an?",
+      "grounding": 0.5
+    },
+    {
+      "pertanyaan": "Apa saja contoh materi Praktik Ibadah dalam pembinaan Ta'lim Al-Qur'an?",
+      "grounding": 0.0
+    },
+    {
+      "pertanyaan": "Sebutkan komitmen UINSA melalui program-program studinya!",
+      "grounding": 0.33
+    },
+    {
+      "pertanyaan": "UINSA tuh mau nyetak lulusan kayak gimana sih?",
+      "grounding": 0.25
+    },
+    {
+      "pertanyaan": "Program studi UINSA bantu mahasiswa gimana aja?",
+      "grounding": 0.33
+    },
+    {
+      "pertanyaan": "Berapa kapasitas Perpustakaan modern UINSA dan berapa jumlah ruang kuliah yang tersedia?",
+      "grounding": 0.5
+    },
+    {
+      "pertanyaan": "Kapan tim FST UINSA ngadain sosialisasi magister di UNP Kediri?",
+      "grounding": 0.5
+    },
+    {
+      "pertanyaan": "Berapa jumlah entri dalam kerja sama FEBI yang tercatat?",
+      "grounding": 0.0
+    },
+    {
+      "pertanyaan": "Sebutkan status dan level kerja sama FEBI berdasarkan kolom yang tersedia.?",
+      "grounding": 0.0
+    },
+    {
+      "pertanyaan": "FEBI kerja sama sama siapa aja sih?",
+      "grounding": 0.25
+    },
+    {
+      "pertanyaan": "Jejaring lintas FEBI nyambung ke mana aja?",
+      "grounding": 0.25
+    },
+    {
+      "pertanyaan": "Sebutkan jenjang pendidikan yang termasuk dalam program beasiswa Gubernur Jawa Timur tersebut!",
+      "grounding": 0.0
+    },
+    {
+      "pertanyaan": "Bu Gubernur bikin program beasiswa buat ke Al-Azhar itu buat jenjang apa aja sih?",
+      "grounding": 0.33
+    },
+    {
+      "pertanyaan": "Nilai-nilai apa aja yang harus diterima, dihayati, dan diamalkan terkait keseimbangan zikir dan pikir?",
+      "grounding": 0.57
+    },
+    {
+      "pertanyaan": "Apa aja yang harus diterima dan diolah dalam keseimbangan zikir dan pikir?",
+      "grounding": 0.29
+    },
+    {
+      "pertanyaan": "Eh, artikelnya Isa Anshori yang bahas Levi-Strauss terbit di jurnal apa ya?",
+      "grounding": 0.5
+    },
+    {
+      "pertanyaan": "Sebutkan tiga gedung yang mendukung sarana-prasarana pembelajaran di FUF UINSA.?",
+      "grounding": 0.0
+    },
+    {
+      "pertanyaan": "Sebutkan judul artikel Aspinall dan Rohman (2017) yang terbit di Journal of Southeast Asian Studies!",
+      "grounding": 0.5
+    },
+    {
+      "pertanyaan": "Eh, artikel soal vote buying di Indonesia itu terbit di jurnal apa, volume dan nomor berapa?",
+      "grounding": 0.2
+    },
+    {
+      "pertanyaan": "Artikel Aspinall & Rohman (2017) soal Pilkades di Jawa itu ada di jurnal apa aja, sih?",
+      "grounding": 0.33
+    },
+    {
+      "pertanyaan": "Dosen-dosennya siapa aja sih?",
+      "grounding": 0.0
+    },
+    {
+      "pertanyaan": "Apa saja peran yang pernah dan sedang dijalankan oleh reviewer nasional Litapdimas Kemenag?",
+      "grounding": 0.33
+    },
+    {
+      "pertanyaan": "Kak, sekarang jadi reviewer nasional apa gitu ya?",
+      "grounding": 0.0
+    },
+    {
+      "pertanyaan": "Kak, pernah jadi interviewer beasiswa apa aja?",
+      "grounding": 0.5
+    }
+  ],
+  "dropped": 32,
+  "train": 265,
+  "eval": 47,
+  "positif": 275,
+  "negatif": 37
+}
