@@ -445,7 +445,8 @@ D:\Aziz\UINSA-GPT\
     │   ├── 00_self_attention_demo.ipynb
     │   ├── 01_data_prep_and_qa_generator.ipynb
     │   ├── 02_finetune_qwen25_3b_qlora.ipynb
-    │   └── 03_rag_evaluation.ipynb
+    │   ├── 03_rag_evaluation.ipynb
+    │   └── train.ipynb            ← alur Colab manual dalam satu berkas
     ├── data\
     │   ├── raw\uinsa_scraped_raw.csv        # 3.731 dokumen hasil crawling
     │   ├── processed\uinsa_chunks.jsonl     # 43.053 chunk
@@ -480,7 +481,10 @@ python UINSAGPT_v3/scripts/build_colab_package.py    # -> UINSAGPT_v3_colab.zip
 4. Jalankan `notebooks/03_rag_evaluation.ipynb` untuk metrik retrieval,
    generation, dan simulasi UAS.
 
-Alur manual (tanpa notebook) ada di `train.ipynb`.
+Alur manual (tanpa notebook) ada di `train.ipynb` — satu berkas yang memuat
+seluruh tahap dari ekstrak paket sampai Streamlit + tunnel, sudah diperbaiki
+untuk T4 (deteksi bf16/fp16 otomatis), manajemen VRAM, dan evaluasi in-process
+supaya traceback error tidak tertelan.
 
 ### 11.2 Di mesin lokal (CPU)
 
