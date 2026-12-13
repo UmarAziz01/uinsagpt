@@ -92,8 +92,13 @@ def main():
             d = json.loads(nb.read_text(encoding='utf-8'))
             n = len(d['cells'])
             for c in d['cells']:
-                if c['cell_type'] == 'code':
-                    compile(''.join(c['source']), '<nb>', 'exec')
+                if c['cell_type'] != 'code':
+                    continue
+                # Sel magic Colab (!pip, %cd ...) bukan Python; dilewati.
+                src = ''.join(c['source'])
+                if src.lstrip().startswith(('!', '%')):
+                    continue
+                compile(src, '<nb>', 'exec')
             print('OK   %-42s %d sel' % (nb.name, n))
         except Exception as e:
             gagal += 1
