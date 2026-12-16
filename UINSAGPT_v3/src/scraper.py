@@ -13,6 +13,7 @@ import asyncio
 import re
 import time
 import urllib.robotparser as rp
+from pathlib import Path
 from urllib.parse import urljoin, urlparse
 
 import pandas as pd
@@ -28,6 +29,11 @@ try:
     import trafilatura
 except ImportError:  # pragma: no cover
     trafilatura = None
+
+try:
+    from pypdf import PdfReader
+except ImportError:  # pragma: no cover
+    PdfReader = None
 
 LINK_RE = re.compile(r'href=["\']?([^"\' >]+)', re.I)
 LOC_RE = re.compile(r'<loc>\s*([^<\s]+)\s*</loc>', re.I)
@@ -100,16 +106,56 @@ class RobotsCache:
         return parser
 
 
+def read_seed_file(path):
+    """Baca daftar URL dari berkas teks; baris kosong/komentar dilewati.
+
+    URL yang tidak berawalan http (mis. 'drive.google.com/...') otomatis
+    diberi awalan https://.
+    """
+    urls = []
+    for line in Path(path).read_text(encoding='utf-8').splitlines():
+        u = line.strip()
+        if not u or u.startswith('#'):
+            continue
+        if not u.lower().startswith(('http://', 'https://')):
+            u = 'https://' + u
+        urls.append(u)
+    return urls
+
+
+def extract_pdf_text(data: bytes) -> str:
+    """Ambil teks dari berkas PDF (pypdf). Kosong bila pypdf tak terpasang."""
+    if PdfReader is None:
+        return ''
+    try:
+        import io
+
+        reader = PdfReader(io.BytesIO(data))
+        parts = []
+        for page in reader.pages:
+            try:
+                parts.append(page.extract_text() or '')
+            except Exception:
+                continue
+        return ' '.join(' '.join(parts).split())
+    except Exception:
+        return ''
+
+
 async def _fetch(session, url, robots, semaphore, delay):
     """Ambil satu halaman; kembalikan (url, teks atau None, links)."""
     async with semaphore:
         if not await robots.can_fetch(session, url):
             return url, None, []
         try:
-            async with session.get(url, timeout=aiohttp.ClientTimeout(total=30)) as resp:
+            async with session.get(url, timeout=aiohttp.ClientTimeout(total=60)) as resp:
                 if resp.status != 200:
                     return url, None, []
                 ctype = resp.headers.get('Content-Type', '').lower()
+                if 'application/pdf' in ctype or url.lower().endswith('.pdf'):
+                    text = extract_pdf_text(await resp.read())
+                    await asyncio.sleep(delay)
+                    return url, (text or None), []
                 if 'html' not in ctype:
                     return url, None, []
                 html = await resp.text(errors='ignore')
@@ -153,8 +199,14 @@ async def _sitemap_urls(session, host, limit=500):
 
 
 async def crawl_async(seeds=None, max_pages: int = None, delay: float = None,
-                      concurrency: int = None, out_csv=None, use_sitemap: bool = True):
-    """Jelajahi situs secara asinkron dan tulis hasilnya ke CSV."""
+                      concurrency: int = None, out_csv=None, use_sitemap: bool = True,
+                      merge: bool = False):
+    """Jelajahi situs secara asinkron dan tulis hasilnya ke CSV.
+
+    ``merge=True`` menggabungkan hasil baru ke CSV lama (konten per URL
+    terbaru menggantikan yang lama), sehingga korpus yang sudah ada tidak
+    hilang saat menambah daftar URL baru.
+    """
     if aiohttp is None:
         raise RuntimeError('aiohttp belum terpasang: pip install aiohttp')
 
@@ -199,8 +251,27 @@ async def crawl_async(seeds=None, max_pages: int = None, delay: float = None,
                         queue.append(link)
 
     C.ensure_directories()
+    if merge:
+        rows = merge_rows(out_csv, rows)
     pd.DataFrame(rows).to_csv(out_csv, index=False, encoding='utf-8')
     return len(rows)
+
+
+def merge_rows(out_csv, new_rows):
+    """Gabungkan baris baru ke CSV lama; URL sama diganti isinya."""
+    out_csv = Path(out_csv)
+    gabung = {}
+    if out_csv.exists():
+        try:
+            lama = pd.read_csv(out_csv, encoding='utf-8')
+            for r in lama.to_dict('records'):
+                if r.get('url'):
+                    gabung[r['url']] = r
+        except Exception as e:
+            print('[scraper] CSV lama tidak terbaca (%s), mulai dari kosong' % e)
+    for r in new_rows:
+        gabung[r['url']] = r
+    return list(gabung.values())
 
 
 def crawl(**kwargs):

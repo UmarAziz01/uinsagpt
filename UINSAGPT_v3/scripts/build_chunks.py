@@ -45,19 +45,33 @@ def _propagate_doc_category(chunks):
 
 
 def build_chunks(csv_path=None, out_path=None, min_chars=None, max_chars=None,
-                 overlap=None) -> int:
-    """Pecah semua dokumen menjadi chunk dan simpan sebagai JSONL."""
-    csv_path = Path(csv_path or C.RAW_CSV)
-    out_path = Path(out_path or C.CHUNKS_JSONL)
-    if not csv_path.exists():
-        raise FileNotFoundError('data mentah belum ada: %s' % csv_path)
+                 overlap=None, extra_csv=None) -> int:
+    """Pecah semua dokumen menjadi chunk dan simpan sebagai JSONL.
 
-    df = pd.read_csv(csv_path)
+    `csv_path` boleh berisi beberapa path dipisah koma. Knowledge base
+    (`data/raw/kb_corpus.csv`) ditambahkan sebagai sumber korpus tersendiri
+    sehingga dokumennya punya chunk dan bisa diambil retriever.
+    """
+    paths = []
+    for p in str(csv_path or C.RAW_CSV).split(','):
+        if p.strip():
+            paths.append(Path(p.strip()))
+    for p in str(extra_csv or '').split(','):
+        p = p.strip()
+        if p and Path(p).exists() and Path(p) not in paths:
+            paths.append(Path(p))
+    out_path = Path(out_path or C.CHUNKS_JSONL)
+    for p in paths:
+        if not p.exists():
+            raise FileNotFoundError('data mentah belum ada: %s' % p)
+
+    df = pd.concat([pd.read_csv(p) for p in paths], ignore_index=True)
     chunks, n = [], 0
     for doc_no, row in enumerate(df.itertuples(index=False), start=1):
         raw = getattr(row, 'teks', '') or ''
         url = getattr(row, 'url', '') or ''
         tanggal = getattr(row, 'tanggal_scrape', '') or ''
+        kategori = getattr(row, 'kategori', '') or ''
         if not str(raw).strip():
             continue
 
@@ -77,27 +91,32 @@ def build_chunks(csv_path=None, out_path=None, min_chars=None, max_chars=None,
                 'title': title,
                 'url': url,
                 'text': piece,
-                'category': guess_category(piece, title, url),
+                'category': kategori or guess_category(piece, title, url),
                 'scraped_at': str(tanggal),
             })
             n += 1
 
     _propagate_doc_category(chunks)
     save_chunks(chunks, out_path)
-    print('[chunks] %d chunk dari %d dokumen -> %s' % (n, len(df), out_path))
+    print('[chunks] %d chunk dari %d dokumen (%s) -> %s'
+          % (n, len(df), ', '.join(p.name for p in paths), out_path))
     return n
 
 
 def main():
     ap = argparse.ArgumentParser(description='Bersihkan dan pecah dokumen UINSA jadi chunk')
-    ap.add_argument('--csv', default=None, help='file CSV mentah')
+    ap.add_argument('--csv', default=None,
+                    help='file CSV mentah (boleh dipisah koma)')
+    ap.add_argument('--extra-csv', default=None,
+                    help='CSV tambahan, mis. data/raw/kb_corpus.csv')
     ap.add_argument('--out', default=None, help='file JSONL keluaran')
     ap.add_argument('--min-chars', type=int, default=None)
     ap.add_argument('--max-chars', type=int, default=None)
     ap.add_argument('--overlap', type=int, default=None)
     args = ap.parse_args()
-    build_chunks(csv_path=args.csv, out_path=args.out, min_chars=args.min_chars,
-                 max_chars=args.max_chars, overlap=args.overlap)
+    build_chunks(csv_path=args.csv, out_path=args.out,
+                 min_chars=args.min_chars, max_chars=args.max_chars,
+                 overlap=args.overlap, extra_csv=args.extra_csv)
 
 
 if __name__ == '__main__':

@@ -20,6 +20,8 @@ if hasattr(sys.stdout, 'buffer'):
 
 
 from src import config as C  # noqa: E402
+from src.metrics import key_fact_accuracy as _key_fact_accuracy  # noqa: E402
+from src.metrics import quality_score  # noqa: E402
 from src.prompt_template import is_refusal  # noqa: E402
 from src.retriever import HybridRetriever, load_chunks  # noqa: E402
 
@@ -28,21 +30,6 @@ def load_uas(path=None):
     path = Path(path or C.UAS_SIM_CSV)
     with io.open(path, encoding='utf-8-sig') as f:
         return list(csv.DictReader(f))
-
-
-def _key_fact_accuracy(kunci_fakta, answer):
-    facts = [f.strip() for f in str(kunci_fakta or '').split(';') if f.strip()]
-    if not facts:
-        return None
-    low = str(answer).lower()
-    ok = 0
-    for fact in facts:
-        words = [w for w in fact.lower().split() if len(w) > 2]
-        if not words:
-            continue
-        if sum(1 for w in words if w in low) / len(words) >= 0.8:
-            ok += 1
-    return ok / len(facts)
 
 
 def run_uas(generator=None, retriever=None, csv_path=None, out_path=None,
@@ -94,6 +81,12 @@ def run_uas(generator=None, retriever=None, csv_path=None, out_path=None,
         'refusal_rate': round(refusals / len(rows), 4),
         'benar_sempurna': sum(1 for h in hasil if h['key_fact_accuracy'] == 1.0),
     }
+    # Simulasi UAS tidak menyimpan jawaban acuan, jadi ROUGE-L tidak dihitung;
+    # skor kualitas di sini hanya berbasis kunci fakta dan guardrail.
+    ringkasan['quality_score'] = quality_score({
+        'key_fact_accuracy': ringkasan['key_fact_accuracy'],
+        'refusal_recall': ringkasan['refusal_rate'],
+    })
     (C.RESULTS / 'uas_simulasi_ringkasan.json').write_text(
         json.dumps(ringkasan, ensure_ascii=False, indent=2), encoding='utf-8')
     print(json.dumps(ringkasan, ensure_ascii=False, indent=2))

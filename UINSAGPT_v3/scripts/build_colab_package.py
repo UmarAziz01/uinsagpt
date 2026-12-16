@@ -24,13 +24,16 @@ POLA = [
     'notebooks/*.ipynb',
     'data/processed/*.jsonl',
     'data/processed/uinsa_chunks.jsonl',
+    'data/processed/*.csv',
     'data/dataset_sft/*.jsonl',
     'data/uas_sim/*.csv',
+    'data/raw/*.csv',
+    'data/raw/*.txt',
 ]
 
 KECUALI = {
     '__pycache__', 'models', 'outputs', 'results', 'vectordb', '.git', 'venv',
-    '.ipynb_checkpoints', 'raw',
+    '.ipynb_checkpoints', 'drive',
 }
 
 KECUALI_NAMA = {

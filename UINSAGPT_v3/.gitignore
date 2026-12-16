@@ -8,12 +8,14 @@ venv/
 models/*
 !models/README.md
 data/vectordb/
+data/raw/drive/
 *.npy
 *.pkl
 
 # Keluaran evaluasi
 results/*.log
 results/tmp*
+results/hparam_search/
 
 # Notebook
 .ipynb_checkpoints/

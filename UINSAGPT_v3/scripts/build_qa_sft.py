@@ -16,6 +16,8 @@ import re
 import sys
 from pathlib import Path
 
+import numpy as np
+
 sys.path.append(str(Path(__file__).resolve().parents[1]))
 
 from src import config as C  # noqa: E402
@@ -119,9 +121,41 @@ def _sample(messages, meta):
     return out
 
 
+def _anchor_from_corpus(row, retriever, chunks, top_n=40):
+    """Cari chunk terbaik di korpus yang memuat kunci fakta pertanyaan.
+
+    Dipakai untuk baris yang tidak punya sumber_url (mis. knowledge base):
+    retriever mungkin tidak mengembalikan chunk yang tepat, jadi dicari
+    langsung lewat BM25 pada seluruh korpus.
+    """
+    facts = [f.strip() for f in str(row.get('kunci_fakta') or '').split(';') if f.strip()]
+    if not facts:
+        return None
+    try:
+        scores = retriever.bm25.get_scores(row['pertanyaan'])
+    except Exception:
+        return None
+    order = np.argsort(-scores)[:top_n]
+    best, best_score = None, 0.0
+    for idx in order:
+        text = chunks[int(idx)]['text'].lower()
+        found = 0
+        for fact in facts:
+            words = [w for w in fact.lower().split() if len(w) > 2]
+            if not words:
+                continue
+            if sum(1 for w in words if w in text) / len(words) >= 0.8:
+                found += 1
+        score = found / len(facts)
+        if score > best_score:
+            best, best_score = chunks[int(idx)], score
+    return best if best_score > 0 else None
+
+
 def build_dataset(qa_path=None, out_dir=None, train_ratio=0.85, seed=42,
-                  top_k_context=None, refusal_ratio=None, use_dense=True):
-    """Bangun dataset SFT dari QA terkurasi."""
+                  top_k_context=None, refusal_ratio=None, use_dense=True,
+                  kb_path=None, use_kb=True):
+    """Bangun dataset SFT dari QA terkurasi dan knowledge base."""
     qa_path = Path(qa_path or C.QA_CURATED)
     out_dir = Path(out_dir or C.DATASET_SFT)
     top_k_context = C.TOP_K_CONTEXT if top_k_context is None else top_k_context
@@ -129,6 +163,21 @@ def build_dataset(qa_path=None, out_dir=None, train_ratio=0.85, seed=42,
     rng = random.Random(seed)
 
     rows = [json.loads(l) for l in open(qa_path, encoding='utf-8') if l.strip()]
+    for r in rows:
+        r['_sumber'] = 'kurasi'
+    n_kurasi = len(rows)
+
+    if use_kb:
+        kb_path = Path(kb_path or (C.PROCESSED / 'qa_kb.jsonl'))
+        if kb_path.exists():
+            kb_rows = [json.loads(l) for l in open(kb_path, encoding='utf-8')
+                       if l.strip()]
+            for r in kb_rows:
+                r['_sumber'] = 'knowledge base'
+            rows.extend(kb_rows)
+        else:
+            print('[sft] knowledge base tidak ditemukan di %s, dilewati' % kb_path)
+
     chunks = load_chunks()
     chunks_by_url = {}
     for c in chunks:
@@ -139,7 +188,10 @@ def build_dataset(qa_path=None, out_dir=None, train_ratio=0.85, seed=42,
     hits_batch = retriever.search_batch(questions, k=max(top_k_context + 2, 5))
 
     samples, laporan = [], {'total': 0, 'grounded': 0, 'anchored': 0, 'ungrounded': [],
-                            'dropped': 0}
+                            'dropped': 0, 'n_kurasi': n_kurasi,
+                            'n_knowledge_base': len(rows) - n_kurasi,
+                            'grounded_kurasi': 0, 'grounded_kb': 0}
+    konteks_per_sampel = []
     for r, hits in zip(rows, hits_batch):
         ctx = [h['chunk'] for h in hits[:top_k_context]]
         konteks = format_context(ctx)
@@ -149,6 +201,10 @@ def build_dataset(qa_path=None, out_dir=None, train_ratio=0.85, seed=42,
             anchor = _best_anchor_chunk(chunks_by_url, r.get('sumber_url'),
                                         _context_from_legacy_input(r.get('input_text')),
                                         r.get('kunci_fakta'))
+            if anchor is None and not r.get('sumber_url'):
+                # Baris knowledge base tidak punya sumber_url; cari anchor
+                # di seluruh korpus.
+                anchor = _anchor_from_corpus(r, retriever, chunks)
             if anchor is not None and anchor not in ctx:
                 ctx = ctx[:top_k_context - 1] + [anchor]
                 konteks = format_context(ctx)
@@ -164,6 +220,10 @@ def build_dataset(qa_path=None, out_dir=None, train_ratio=0.85, seed=42,
             continue
 
         laporan['grounded'] += 1
+        if r.get('_sumber') == 'knowledge base':
+            laporan['grounded_kb'] += 1
+        else:
+            laporan['grounded_kurasi'] += 1
         user = 'Konteks Dokumen:\n%s\n\nPertanyaan: %s' % (konteks, r['pertanyaan'])
         assistant = _answer_block(r['target_text'], r.get('sumber_url'))
         samples.append(_sample(
@@ -175,32 +235,44 @@ def build_dataset(qa_path=None, out_dir=None, train_ratio=0.85, seed=42,
              'answer': assistant,
              'refusal': False,
              'category': r.get('kategori'),
+             'source': r.get('_sumber'),
              'grounding': round(grounding, 2),
+             'kunci_fakta': r.get('kunci_fakta') or '',
              'url': r.get('sumber_url')}))
+        konteks_per_sampel.append(ctx)
 
     # Sampel negatif: konteks milik pertanyaan lain, jawaban harus ditolak.
+    # Konteks diambil dari daftar sampel (bukan indeks baris QA), supaya
+    # urutannya selalu sama dengan sampel yang dihasilkan.
     positif = list(samples)
     n_neg = int(round(len(positif) * refusal_ratio / (1 - refusal_ratio)))
     n_neg = min(n_neg, len(positif))
-    for i in range(n_neg):
+    dipakai = 0
+    for i in range(n_neg * 3):
+        if dipakai >= n_neg:
+            break
         a = positif[(i * 7) % len(positif)]
         j = (i * 7 + 13) % len(positif)
         b = positif[j]
-        if a['url'] == b['url']:
+        url_a = konteks_per_sampel[(i * 7) % len(positif)][0].get('url', '')
+        url_b = konteks_per_sampel[j][0].get('url', '')
+        if not url_b or url_a == url_b:
             continue
-        konteks = format_context([h['chunk'] for h in hits_batch[j][:top_k_context]])
+        konteks = format_context(konteks_per_sampel[j][:top_k_context])
         user = 'Konteks Dokumen:\n%s\n\nPertanyaan: %s' % (konteks, a['question'])
         samples.append(_sample(
             [{'role': 'system', 'content': SYSTEM_PROMPT},
              {'role': 'user', 'content': user},
              {'role': 'assistant', 'content': REFUSAL_ANSWER}],
-            {'id': 'neg_%03d' % i,
+            {'id': 'neg_%03d' % dipakai,
              'question': a['question'],
              'answer': REFUSAL_ANSWER,
              'refusal': True,
              'category': a.get('category'),
+             'source': 'negatif',
              'grounding': 0.0,
-             'url': b.get('url')}))
+             'url': url_b}))
+        dipakai += 1
 
     rng.shuffle(samples)
     n_train = int(len(samples) * train_ratio)
@@ -223,6 +295,9 @@ def build_dataset(qa_path=None, out_dir=None, train_ratio=0.85, seed=42,
     print('[sft] train=%d eval=%d (positif=%d negatif=%d) grounded=%d/%d anchored=%d'
           % (len(train), len(ev), laporan['positif'], laporan['negatif'],
              laporan['grounded'], len(rows), laporan['anchored']))
+    print('[sft] sumber: kurasi %d/%d grounded, knowledge base %d/%d grounded'
+          % (laporan['grounded_kurasi'], laporan['n_kurasi'],
+             laporan['grounded_kb'], laporan['n_knowledge_base']))
     if laporan['ungrounded']:
         print('[sft] %d pasang belum ground penuh:' % len(laporan['ungrounded']))
         for u in laporan['ungrounded'][:5]:
@@ -233,6 +308,10 @@ def build_dataset(qa_path=None, out_dir=None, train_ratio=0.85, seed=42,
 def main():
     ap = argparse.ArgumentParser(description='Bangun dataset SFT ChatML untuk Qwen2.5')
     ap.add_argument('--qa', default=None, help='file QA terkurasi sumber')
+    ap.add_argument('--kb', default=None,
+                    help='file knowledge base jsonl (default: data/processed/qa_kb.jsonl)')
+    ap.add_argument('--no-kb', dest='use_kb', action='store_false',
+                    help='jangan pakai knowledge base')
     ap.add_argument('--out-dir', default=None)
     ap.add_argument('--train-ratio', type=float, default=0.85)
     ap.add_argument('--seed', type=int, default=42)
@@ -242,7 +321,8 @@ def main():
     args = ap.parse_args()
     build_dataset(qa_path=args.qa, out_dir=args.out_dir, train_ratio=args.train_ratio,
                   seed=args.seed, top_k_context=args.top_k_context,
-                  refusal_ratio=args.refusal_ratio, use_dense=not args.no_dense)
+                  refusal_ratio=args.refusal_ratio, use_dense=not args.no_dense,
+                  kb_path=args.kb, use_kb=args.use_kb)
 
 
 if __name__ == '__main__':

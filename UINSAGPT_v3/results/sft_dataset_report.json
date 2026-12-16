@@ -1,34 +1,34 @@
 {
-  "total": 312,
-  "grounded": 275,
-  "anchored": 89,
+  "total": 2052,
+  "grounded": 1806,
+  "anchored": 109,
   "ungrounded": [
     {
+      "pertanyaan": "Apa syarat utama yang harus dipenuhi sebelum mendaftar sertifikasi halal menurut informasi dari Nirmala Fitria Firdhausi, M.Si?",
+      "grounding": 0.4
+    },
+    {
       "pertanyaan": "Apa akibat dari perasaan merasa di atas semuanya bagi seorang pemegang kuasa manajerial?",
-      "grounding": 0.0
+      "grounding": 0.33
     },
     {
       "pertanyaan": "Prinsip 'tak serba menggurui' itu maksudnya gimana sih?",
       "grounding": 0.33
     },
     {
-      "pertanyaan": "Berapa gelar yang didapat mahasiswa di program kerja sama UINSA dan University of Canberra?",
+      "pertanyaan": "Sebutkan program layanan yang diberikan Perpustakaan UINSA selain kegiatan Planet UINSA!",
       "grounding": 0.0
     },
     {
-      "pertanyaan": "Nilai-nilai apa yang ditanamkan program studi ini agar lulusan memiliki tanggung jawab etis yang tinggi?",
-      "grounding": 0.33
+      "pertanyaan": "Minimal berapa peserta kelas Planet UINSA buat mahasiswa sarjana?",
+      "grounding": 0.5
     },
     {
-      "pertanyaan": "Emang di prodi ini cuma diajarin hal teknis aja atau ada nilai moralnya juga?",
-      "grounding": 0.0
+      "pertanyaan": "Kegiatan Planet UINSA tuh ngapain aja sih?",
+      "grounding": 0.5
     },
     {
       "pertanyaan": "Berapa jumlah lantai gedung yang menjadi sarana penunjang kegiatan belajar mahasiswa dan layanan akademik mahasiswa?",
-      "grounding": 0.0
-    },
-    {
-      "pertanyaan": "Gedungnya ada berapa lantai dan buat apa aja?",
       "grounding": 0.0
     },
     {
@@ -62,6 +62,14 @@
     {
       "pertanyaan": "Kapan tim FST UINSA ngadain sosialisasi magister di UNP Kediri?",
       "grounding": 0.5
+    },
+    {
+      "pertanyaan": "Apa saja contoh profesi untuk karyawan yang terlibat langsung dalam pelaksanaan tugas operasional?",
+      "grounding": 0.0
+    },
+    {
+      "pertanyaan": "Kalo karyawan operasional itu kerjanya ngapain aja sih, dan contoh profesinya apa aja?",
+      "grounding": 0.29
     },
     {
       "pertanyaan": "Berapa jumlah entri dalam kerja sama FEBI yang tercatat?",
@@ -116,8 +124,20 @@
       "grounding": 0.33
     },
     {
+      "pertanyaan": "Apa yang menjadi ciri khas keilmuan UIN Sunan Ampel Surabaya dalam pengembangan Program Doktor PAI?",
+      "grounding": 0.0
+    },
+    {
+      "pertanyaan": "Bedanya Doktor PAI di UINSA itu apa sih dibanding yang cuma ngajar PAI biasa?",
+      "grounding": 0.25
+    },
+    {
       "pertanyaan": "Dosen-dosennya siapa aja sih?",
       "grounding": 0.0
+    },
+    {
+      "pertanyaan": "Berapakah NIP dari Dr. Ir. Agus Budiono, M.T. dan Atiqoh Zummah, S.Si., M.Sc.?",
+      "grounding": 0.5
     },
     {
       "pertanyaan": "Apa saja peran yang pernah dan sedang dijalankan oleh reviewer nasional Litapdimas Kemenag?",
@@ -130,11 +150,155 @@
     {
       "pertanyaan": "Kak, pernah jadi interviewer beasiswa apa aja?",
       "grounding": 0.5
+    },
+    {
+      "pertanyaan": "Apakah UINSA hanya mengajarkan ilmu agama Islam?",
+      "grounding": 0.5
+    },
+    {
+      "pertanyaan": "Apakah fasilitas UINSA hanya untuk mahasiswa?",
+      "grounding": 0.5
+    },
+    {
+      "pertanyaan": "Apakah organisasi mahasiswa UINSA hanya untuk mahasiswa yang suka berpolitik?",
+      "grounding": 0.5
+    },
+    {
+      "pertanyaan": "Apakah semua mahasiswa UINSA membayar UKT dengan nominal yang sama?",
+      "grounding": 0.5
+    },
+    {
+      "pertanyaan": "Apakah cuti kuliah sama dengan berhenti kuliah?",
+      "grounding": 0.5
+    },
+    {
+      "pertanyaan": "Apakah yudisium sama dengan wisuda?",
+      "grounding": 0.5
+    },
+    {
+      "pertanyaan": "Apakah SINAU sama dengan TARISA?",
+      "grounding": 0.5
+    },
+    {
+      "pertanyaan": "Apakah TARISA sama dengan SINAU?",
+      "grounding": 0.5
+    },
+    {
+      "pertanyaan": "Apakah Sistem Informasi UINSA fokus pada teknologi saja?",
+      "grounding": 0.5
+    },
+    {
+      "pertanyaan": "Apakah tugas akhir hanya berupa skripsi?",
+      "grounding": 0.5
+    },
+    {
+      "pertanyaan": "Apakah setiap mahasiswa UINSA otomatis mendapatkan beasiswa?",
+      "grounding": 0.5
+    },
+    {
+      "pertanyaan": "Apakah UINSA dari awal sudah bernama UIN?",
+      "grounding": 0.5
+    },
+    {
+      "pertanyaan": "Apakah jadwal kuliah sama untuk semua mahasiswa UINSA?",
+      "grounding": 0.5
+    },
+    {
+      "pertanyaan": "Apakah fasilitas UINSA hanya untuk kegiatan kuliah?",
+      "grounding": 0.5
+    },
+    {
+      "pertanyaan": "Apakah Digital Library UINSA hanya untuk skripsi?",
+      "grounding": 0.5
+    },
+    {
+      "pertanyaan": "Apakah tanggal PBAK selalu sama setiap tahun?",
+      "grounding": 0.5
+    },
+    {
+      "pertanyaan": "Apakah PBAK hanya dilakukan di Kampus 1?",
+      "grounding": 0.5
+    },
+    {
+      "pertanyaan": "Apakah PBAK hanya acara seremonial?",
+      "grounding": 0.5
+    },
+    {
+      "pertanyaan": "Apakah PBAK boleh ada kekerasan?",
+      "grounding": 0.5
+    },
+    {
+      "pertanyaan": "Apakah cuti otomatis membuat mahasiswa lulus lebih cepat?",
+      "grounding": 0.5
+    },
+    {
+      "pertanyaan": "Apakah pindah prodi otomatis disetujui?",
+      "grounding": 0.5
+    },
+    {
+      "pertanyaan": "Apakah jadwal wisuda UINSA selalu sama setiap tahun?",
+      "grounding": 0.5
+    },
+    {
+      "pertanyaan": "Apakah wisuda hanya untuk S1?",
+      "grounding": 0.5
+    },
+    {
+      "pertanyaan": "Apakah SI UINSA hanya belajar coding?",
+      "grounding": 0.5
+    },
+    {
+      "pertanyaan": "Apakah cuti kuliah otomatis disetujui?",
+      "grounding": 0.5
+    },
+    {
+      "pertanyaan": "Mahasiswa baru harus langsung tahu semua layanan kampus?",
+      "grounding": 0.5
+    },
+    {
+      "pertanyaan": "Semester awal SI cuma belajar teknologi?",
+      "grounding": 0.5
+    },
+    {
+      "pertanyaan": "IPS dan IPK itu sama nggak?",
+      "grounding": 0.5
+    },
+    {
+      "pertanyaan": "Kalau sudah seminar proposal langsung lulus?",
+      "grounding": 0.5
+    },
+    {
+      "pertanyaan": "SI itu jurusan coding saja?",
+      "grounding": 0.5
+    },
+    {
+      "pertanyaan": "Apakah SI UINSA hanya fokus teknologi?",
+      "grounding": 0.5
+    },
+    {
+      "pertanyaan": "UnisGPT bisa memperbaiki akun SINAU atau MyUINSA saya?",
+      "grounding": 0.5
+    },
+    {
+      "pertanyaan": "Beasiswa bisa diajukan kapan saja?",
+      "grounding": 0.5
+    },
+    {
+      "pertanyaan": "UnisGPT bisa menentukan UKT saya?",
+      "grounding": 0.5
+    },
+    {
+      "pertanyaan": "kamu tau semua tentang UINSA?",
+      "grounding": 0.5
     }
   ],
-  "dropped": 32,
-  "train": 265,
-  "eval": 47,
-  "positif": 275,
-  "negatif": 37
+  "dropped": 72,
+  "n_kurasi": 307,
+  "n_knowledge_base": 1571,
+  "grounded_kurasi": 270,
+  "grounded_kb": 1536,
+  "train": 1744,
+  "eval": 308,
+  "positif": 1806,
+  "negatif": 246
 }

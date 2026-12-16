@@ -113,13 +113,72 @@ bukan dipaksakan masuk.
 **Yang dilakukan pada versi ini:** tidak ada crawling baru. Dokumen hasil
 crawling sebelumnya dipakai ulang (`data/raw/uinsa_scraped_raw.csv`, 3.731
 halaman) karena waktu pengerjaan terbatas dan korpus yang ada sudah cukup
-mencakup 16 kategori dokumen rencana.
+mencakup 16 kategori dokumen rencana. Setelah itu korpus diperluas dengan
+daftar URL baru (`urllist.txt`, 328 tautan termasuk dokumen Google Drive)
+sehingga jumlah dokumen menjadi **3.987** — dan ditambah knowledge base
+sendiri (lihat di bawah) menjadi **5.558 dokumen / 47.887 chunk**.
 
 Skripnya tetap ada (`src/scraper.py` + `scripts/crawl_async.py`) dan sudah
 diuji live — berguna bila korpus ingin disegarkan:
 
 ```bash
 python scripts/crawl_async.py --max-pages 800 --concurrency 8
+```
+
+### Menambah daftar URL baru (mis. `urllist.txt`)
+
+Korpus bisa diperluas tanpa kehilangan data lama. `--seed-file` membaca
+daftar URL (satu per baris) dan `--merge` menggabungkan hasilnya ke CSV
+korpus yang ada — URL yang sama diperbarui, sisanya ditambahkan:
+
+```bash
+python scripts/crawl_async.py --seed-file urllist.txt --merge --max-pages 1200
+```
+
+Berkas PDF kini ikut dibaca teksnya (`pypdf`), karena daftar URL baru
+banyak berisi dokumen PPID berbentuk PDF. Tautan Google Drive (dokumen PPID
+yang dibagikan lewat Drive) diambil terpisah:
+
+```bash
+python scripts/fetch_drive_docs.py --seed-file urllist.txt --merge
+```
+
+Script ini mengunduh tiap berkas Drive dengan `gdown`, mengekstrak teksnya
+(PDF/DOCX/teks biasa), lalu menggabungkannya ke korpus. Berkas privat akan
+gagal diunduh dan dilewati.
+
+Setelah korpus bertambah, ulangi Tahap 1–3 (chunking → indeks → dataset
+SFT) supaya konteks dan pasangan tanya-jawab ikut mencakup isi baru.
+Konteks tiap pasangan SFT diambil ulang dari retriever, jadi data baru
+ikut memengaruhi training walau pasangan tanya-jawab-nya tetap sama.
+
+### Knowledge base (1.571 pasang tanya-jawab)
+
+`data/processed/knowledge_base.csv` berisi 1.571 pasangan tanya-jawab UINSA
+(142 sumber: MyUINSA, UINSA, Pedoman Akademik, Digital Library, Perpustakaan,
+dll.). Skrip `import_knowledge_base.py` mengubahnya menjadi dua keluaran:
+
+```bash
+python scripts/import_knowledge_base.py
+```
+
+| Keluaran | Isi |
+|---|---|
+| `data/processed/qa_kb.jsonl` | 1.571 pasang QA (skema `qa_curated.jsonl`) → sumber dataset SFT tambahan |
+| `data/raw/kb_corpus.csv` | 1.571 dokumen (satu per pasang tanya-jawab, URL `kb://<id>`) → sumber korus tersendiri |
+
+Knowledge base **bukan** hanya teks jawaban: setiap pasang menjadi dokumen
+korpus dengan URL `kb://`, jadi retriever bisa mencarinya dan memakainya
+sebagai konteks latih. Tidak ada jawaban yang "dibuat-buat" — konteks tetap
+diambil dari korpus, sehingga aturan anti-halusinasi tetap berlaku.
+
+Baris knowledge base yang jawabannya tidak bisa ditemukan di korpus (35 dari
+1.571) dibuang oleh uji grounding, sama seperti pasangan QA terkurasi.
+
+Untuk ikut serta dalam chunking, jalankan:
+
+```bash
+python scripts/build_chunks.py --extra-csv data/raw/kb_corpus.csv
 ```
 
 **Catatan penting untuk crawling (jika nanti diulang):**
@@ -233,9 +292,22 @@ gabungan tertinggi.
 Kode: `scripts/build_qa_sft.py`.
 
 Pasangan tanya-jawab bersumber dari **QA terkurasi LLM** (307 pasangan yang
-sudah diverifikasi faktualnya pada versi sebelumnya). Yang di-*rebuild* adalah
+sudah diverifikasi faktualnya pada versi sebelumnya) dan **knowledge base**
+(1.571 pasang, `data/processed/qa_kb.jsonl`). Yang di-*rebuild* adalah
 **konteksnya**: konteks diambil ulang dari retriever hybrid yang sama dengan
 saat inferensi, sehingga pola latih identik dengan pola pakai.
+
+Hasil dataset pada versi ini: **1.806 pasangan positif + 246 negatif = 2.052
+sampel** (1.744 latih / 308 evaluasi). Rincian per sumber:
+
+| Sumber | Pasangan | Grounded | Dibuang |
+|---|---|---|---|
+| QA terkurasi | 307 | 270 | 37 |
+| Knowledge base | 1.571 | 1.536 | 35 |
+
+Baris knowledge base yang tidak punya `sumber_url` memakai pencarian anchor
+langsung ke seluruh korpus (BM25 + pencocokan kunci fakta) saat grounding
+gagal, karena konteksnya memang tidak mungkin ditemukan lewat URL asal.
 
 ### 6.1 Uji grounding (anti-halusinasi)
 
@@ -248,10 +320,11 @@ grounding = (jumlah kunci fakta yang ≥80% token-nya ada di konteks) / (jumlah 
 
 * `grounding < 0,6` → konteks ditambah *chunk jangkar*: potongan dari dokumen
   sumber yang **paling memuat kunci fakta** (bukan chunk id lama, karena
-  chunking v3 berbeda). 89 pasangan tertolong dengan cara ini.
+  chunking v3 berbeda). 109 pasangan tertolong dengan cara ini.
 * Kalau setelah penjangkaran masih `grounding < 0,6` → pasangan **dibuang**
-  (32 pasang). Melatih model pada pasangan seperti itu berarti mengajarinya
-  menjawab fakta yang tidak ada di dokumen.
+  (72 pasang: 37 QA terkurasi + 35 knowledge base). Melatih model pada
+  pasangan seperti itu berarti mengajarinya menjawab fakta yang tidak ada di
+  dokumen.
 
 ### 6.2 Sampel negatif (latihan menolak)
 
@@ -290,8 +363,95 @@ Kode/notebook: `notebooks/02_finetune_qwen25_3b_qlora.ipynb`.
 | max_seq_length | 2048 |
 | Batch / accum | 2 / 4 (efektif 8) |
 | Learning rate | 2e-4, scheduler cosine |
-| Epoch | 3 |
+| Epoch | maks 4, dihentikan lebih awal oleh early stopping |
 | Compute dtype | **fp16** (lihat catatan di bawah) |
+
+### Angka pada progress bar itu apa?
+
+Angka di ujung progress bar itu **bukan jumlah epoch**, melainkan jumlah
+*langkah training* (optimizer step):
+
+```
+1.744 sampel latih / batch 2          = 872 mikro-batch per epoch
+872 mikro-batch / grad_accum 4         = 218 langkah optimizer per epoch
+218 langkah x 4 epoch                  = 872 langkah
+```
+
+Jadi epoch-nya tetap 4, dan "872/872" adalah total langkah. (Angka lama
+"102" berasal dari 265 sampel x 3 epoch, waktu dataset masih 312 sampel.)
+Dengan metrik dan early stopping (di bawah), baru terlihat kapan training
+sebaiknya dihentikan. Dataset 1.744 sampel membuat training memakan waktu
+sekitar **2–3 jam di T4** — kalau tidak ada waktu, turunkan `EPOCHS` jadi 2
+atau perkecil `GEN_SAMPLES`.
+
+### Metrik kualitas model (bukan hanya training loss)
+
+Training loss hanya menunjukkan model menghafal data; loss bisa turun padahal
+jawabannya makin buruk atau guardrailnya bocor. Karena itu setiap epoch
+dievaluasi dan dilaporkan metrik berikut (`src/training.py::EvalQualityCallback`):
+
+| Metrik | Arti |
+|---|---|
+| `eval_loss`, `eval_perplexity` | loss & perplexity pada data eval |
+| `token_accuracy` | akurasi prediksi token jawaban (teacher forcing) |
+| `answer_loss` | loss hanya pada token jawaban (prompt dimasker) |
+| `rougeL`, `token_f1` | kecocokan kalimat jawaban model vs jawaban acuan |
+| `key_fact_accuracy` | fraksi kunci fakta yang benar-benar muncul di jawaban |
+| `refusal_rate` | seberapa sering model menolak |
+| `refusal_precision` | dari jawaban yang menolak, berapa yang memang seharusnya ditolak |
+| `refusal_recall` | dari soal di luar konteks, berapa yang benar-benar ditolak |
+| `quality_score` | gabungan: key-fact 0,5 + ROUGE-L 0,3 + recall penolakan 0,2 |
+
+Metrik generation dihitung pada cuplikan eval (16 soal, seimbang positif &
+negatif) tiap epoch, jadi biayanya tetap dan tidak bertambah seiring jumlah epoch.
+
+Ringkasan per epoch tersimpan otomatis di `results/training_log.json` dan
+dicetak di notebook:
+
+```
+epoch | loss   | ppl    | token_acc | rougeL | key_fact | refusal_rec | quality
+    1 | 0.8421 | 2.3210 | 0.8412    | 0.3120 | 0.5400   | 0.7500      | 0.5286
+    2 | 0.7311 | 2.0775 | 0.8701    | 0.3480 | 0.6200   | 1.0000      | 0.5944
+    3 | 0.7050 | 2.0239 | 0.8765    | 0.3555 | 0.6400   | 1.0000      | 0.6067
+```
+
+### Early stopping + model terbaik
+
+`src/training.py::EarlyStopSaveBestCallback` memantau metrik yang dipilih
+(`quality_score` secara default, atau `eval_loss`) dan:
+
+1. menghentikan training bila metrik tidak membaik selama `patience` epoch,
+2. **menyimpan adapter LoRA terbaik** ke `models/qwen25-3b-uinsa-lora-best/`
+   (termasuk `best_metrics.json` yang mencatat epoch dan nilai terbaiknya).
+
+Adapter terbaik itulah yang dipakai untuk menyimpan model final dan di-deploy,
+bukan model epoch terakhir.
+
+### K-fold hyperparameter search
+
+Dataset SFT cuma 312 pasang, jadi learning rate 2e-4 dan rank LoRA 16 tidak
+bisa dibuktikan sebagai pilihan terbaik hanya dari satu kali training.
+`src/kfold.py` membagi data menjadi 5 lipatan (stratified agar rasio soal
+penolakan seimbang), lalu untuk tiap konfigurasi: dilatih di lipatan latih,
+dinilai di lipatan validasi, dan skornya dirata-ratakan.
+
+Ruang pencarian: `learning_rate`, `lora_r`, `lora_alpha`, `lora_dropout`,
+`num_train_epochs`, `warmup_ratio`, `weight_decay`, `lr_scheduler_type`.
+
+```bash
+python scripts/kfold_search.py --folds 5 --trials 8 --objective quality
+python scripts/kfold_search.py --folds 3 --trials 4 --objective val_loss \
+    --gen-samples 8 --patience 1
+```
+
+Objektif `quality_score` = gabungan key-fact, ROUGE-L, dan guardrail;
+`val_loss` memakai loss validasi; `composite` menggabungkan keduanya.
+Output di `results/hparam_search/<waktu>/`: `trials.csv`, `folds.csv`,
+`best_config.json`, dan adapter terbaik di `best_adapter/`.
+
+Runtime ±1–2 jam di T4 untuk 6 percobaan. Model dasar 4-bit dimuat **satu
+kali**; tiap lipatan cukup menginisialisasi ulang bobot adapter, sehingga
+biayanya jauh lebih murah daripada memuat ulang model tiap fold.
 
 ### Catatan penting: T4 tidak mendukung bfloat16
 
@@ -340,6 +500,13 @@ Kode: `scripts/run_evaluation.py` (retrieval + generation), `scripts/run_uas.py`
 
 Pada 60 pertanyaan pertama (yang lebih mudah): BM25 hit@3 0,767 · dense 0,767 ·
 **hybrid 0,900**.
+
+> **Angka di atas diukur pada korpus portal saja (43.053 chunk).** Setelah
+> knowledge base masuk ke korpus (47.887 chunk), retrieval harus diukur ulang
+> di Colab: dokumen `kb://` menjawab pertanyaan yang sebelumnya tidak
+> punya chunk, tapi sekaligus bersaing dengan dokumen portal. Ukuran kasar
+> BM25 lokal: hit@1 0,402 → 0,386 dan hit@5 0,577 → 0,535. Angka final
+> (hybrid + dense) berubah setelah indeks dense dibangun ulang di Colab.
 
 ### 8.2 Perbandingan dengan versi sebelumnya (v2)
 
@@ -413,7 +580,7 @@ ditelusuri ke dokumen resmi UINSA.
 D:\Aziz\UINSA-GPT\
 ├── README.md                     ← dokumen ini
 ├── train.ipynb                   ← notebook Colab (alur training lengkap)
-├── UINSAGPT_v3_colab.zip         ← paket Colab (kode + data, 8,7 MB)
+├── UINSAGPT_v3_colab.zip         ← paket Colab (kode + data, 19,1 MB)
 ├── UINSAGPT_v3_colab\
 │   └── UINSAGPT_v3\              ← salinan paket untuk diunggah ke Drive
 └── UINSAGPT_v3\
@@ -428,13 +595,19 @@ D:\Aziz\UINSA-GPT\
     │   ├── chunker.py            ← chunk 500-700 karakter + kategori
     │   ├── retriever.py          ← BM25 + dense E5 + RRF
     │   ├── prompt_template.py    ← ChatML + deteksi penolakan
+    │   ├── metrics.py            ← metrik (ROUGE-L, key-fact, guardrail, quality score)
+    │   ├── training.py           ← callback metrik + early stopping + pabrik trainer
+    │   ├── kfold.py              ← K-fold hyperparameter search
     │   ├── generator.py          ← Qwen2.5-3B + LoRA
     │   └── pipeline.py           ← orkestrasi tanya-jawab
     ├── scripts\
-    │   ├── crawl_async.py        # Tahap 0: crawling portal UINSA
-    │   ├── build_chunks.py       # Tahap 1: cleaning + chunking
+    │   ├── crawl_async.py        # Tahap 0: crawling portal UINSA (+ --seed-file, --merge)
+    │   ├── fetch_drive_docs.py   # Tahap 0: unduh dokumen Google Drive ke korpus
+    │   ├── import_knowledge_base.py # Tahap 0b: knowledge base -> QA jsonl + korpus kb://
+    │   ├── build_chunks.py       # Tahap 1: cleaning + chunking (+ --extra-csv)
     │   ├── build_index.py        # Tahap 2: indeks BM25 + dense E5
     │   ├── build_qa_sft.py       # Tahap 3: dataset SFT ChatML
+    │   ├── kfold_search.py       # pencarian hyperparameter K-fold
     │   ├── run_evaluation.py     # Tahap 5
     │   ├── run_uas.py            # 60 soal simulasi UAS
     │   ├── quick_test.py         # pre-flight check
@@ -448,16 +621,21 @@ D:\Aziz\UINSA-GPT\
     │   ├── 03_rag_evaluation.ipynb
     │   └── train.ipynb            ← alur Colab manual dalam satu berkas
     ├── data\
-    │   ├── raw\uinsa_scraped_raw.csv        # 3.731 dokumen hasil crawling
-    │   ├── processed\uinsa_chunks.jsonl     # 43.053 chunk
+    │   ├── raw\uinsa_scraped_raw.csv        # 3.987 dokumen hasil crawling
+    │   ├── raw\kb_corpus.csv                # 1.571 dokumen knowledge base (kb://)
+    │   ├── raw\urllist.txt                  # 328 URL baru (seed crawl + Drive)
+    │   ├── processed\uinsa_chunks.jsonl     # 47.887 chunk (portal + knowledge base)
     │   ├── processed\bm25_index.pkl         # indeks BM25
     │   ├── processed\qa_curated.jsonl       # 307 QA terkurasi
-    │   ├── dataset_sft\train_qa.jsonl        # 265 sampel ChatML
-    │   ├── dataset_sft\eval_qa.jsonl         # 47 sampel ChatML
-    │   ├── vectordb\dense_embeddings.npy     # 43.053 x 384 embedding
+    │   ├── processed\qa_kb.jsonl            # 1.571 QA knowledge base
+    │   ├── processed\knowledge_base.csv     # sumber knowledge base asli
+    │   ├── dataset_sft\train_qa.jsonl        # 1.744 sampel ChatML
+    │   ├── dataset_sft\eval_qa.jsonl         # 308 sampel ChatML
+    │   ├── vectordb\dense_embeddings.npy     # 47.887 x 384 embedding
     │   └── uas_sim\uas_simulasi.csv         # 60 soal manual
     ├── models\qwen25-3b-uinsa-lora\          # adapter LoRA (diisi setelah training)
-    └── results\                               # laporan evaluasi
+    ├── models\qwen25-3b-uinsa-lora-best\     # adapter terbaik (early stopping)
+    └── results\                               # laporan evaluasi + training_log.json
 ```
 
 ---
@@ -472,12 +650,28 @@ Training dan embedding butuh GPU; laptop lokal tidak punya GPU yang cukup.
 python UINSAGPT_v3/scripts/build_colab_package.py    # -> UINSAGPT_v3_colab.zip
 ```
 
-1. Unggah `UINSAGPT_v3_colab.zip` ke Google Drive.
+1. Unggah `UINSAGPT_v3_colab.zip` ke Google Drive (paket terbaru: **19,1 MB**,
+   md5 `2bb021945f5e3712c449e4b8b2f2fcef`).
+   > Kalau ada ZIP cadangan di Drive, beri nama yang **tidak** mengandung
+   > "lama" — sel ekstrak mengambil paket terbaru berdasarkan waktu modifikasi
+   > dan mengabaikan nama_backup/backup itu.
 2. Buka `notebooks/01_data_prep_and_qa_generator.ipynb` (runtime **GPU T4**):
    memasang dependensi, memuat proyek dari Drive, membangun chunk, indeks
    BM25 + dense, dan dataset SFT.
-3. Jalankan `notebooks/02_finetune_qwen25_3b_qlora.ipynb` (±15–25 menit).
-   Adapter disimpan ke Drive `UINSAGPT_v3/models/qwen25-3b-uinsa-lora`.
+3. Jalankan `notebooks/02_finetune_qwen25_3b_qlora.ipynb` (±2–3 jam di T4
+   untuk 1.744 sampel).
+   Training melaporkan metrik kualitas tiap epoch, early stopping menyimpan
+   adapter terbaik ke Drive
+   `UINSAGPT_v3/models/qwen25-3b-uinsa-lora-best`.
+   (Opsional) jalankan sel K-fold search di notebook atau
+   `python scripts/kfold_search.py --folds 5 --trials 8` untuk mencari
+   hyperparameter terbaik lebih dulu.
+
+> Alternatif satu berkas: `train.ipynb` (root repo atau `notebooks/train.ipynb`
+> — keduanya identik) menjalankan ekstrak paket → knowledge base → chunking →
+> indeks → dataset SFT → training → evaluasi → Streamlit dalam satu alur.
+> Paket Colab sudah memuat korpus mentah, jadi notebook ini bisa membangun
+> chunk dan indeks dense dari nol.
 4. Jalankan `notebooks/03_rag_evaluation.ipynb` untuk metrik retrieval,
    generation, dan simulasi UAS.
 

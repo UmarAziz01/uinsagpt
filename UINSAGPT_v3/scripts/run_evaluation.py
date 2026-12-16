@@ -22,6 +22,9 @@ if hasattr(sys.stdout, 'buffer'):
 
 
 from src import config as C  # noqa: E402
+from src.metrics import key_fact_accuracy as _key_fact_accuracy  # noqa: E402
+from src.metrics import quality_score, rouge_l as _rouge_l  # noqa: E402
+from src.metrics import summarize_generation  # noqa: E402
 from src.prompt_template import format_context, is_refusal  # noqa: E402
 from src.retriever import HybridRetriever, load_chunks  # noqa: E402
 
@@ -107,44 +110,19 @@ def evaluate_retrieval(retriever, rows, ks=(1, 3, 5), top_k=None):
     return report, detail
 
 
-def _rouge_l(reference, prediction):
-    try:
-        from rouge_score import rouge_scorer
-
-        scorer = rouge_scorer.RougeScorer(['rougeL'], use_stemmer=False)
-        return scorer.score(reference, prediction)['rougeL'].fmeasure
-    except Exception:
-        ref = set(str(reference).lower().split())
-        pred = set(str(prediction).lower().split())
-        if not ref:
-            return 0.0
-        inter = len(ref & pred)
-        return 0.0 if not inter else 2 * inter / (len(ref) + len(pred))
-
-
-def _key_fact_accuracy(kunci_fakta, answer):
-    facts = [f.strip() for f in str(kunci_fakta or '').split(';') if f.strip()]
-    if not facts:
-        return None
-    low = str(answer).lower()
-    ok = 0
-    for fact in facts:
-        words = [w for w in fact.lower().split() if len(w) > 2]
-        if not words:
-            continue
-        if sum(1 for w in words if w in low) / len(words) >= 0.8:
-            ok += 1
-    return ok / len(facts)
-
-
 def evaluate_generation(retriever, rows, generator=None, top_k=None, batch_size=4,
                         num_beams=4, max_new_tokens=None):
-    """ROUGE-L, key-fact accuracy, dan tingkat penolakan jawaban model."""
+    """Metrik kualitas jawaban: ROUGE-L, token-F1, key-fact, dan guardrail.
+
+    Selain kecocokan kalimat, dihitung juga presisi/recall penolakan supaya
+    terlihat apakah model menolak di luar konteks (guardrail) dan tidak
+    menolak pertanyaan yang memang terjawab.
+    """
     top_k = C.TOP_K_CONTEXT if top_k is None else top_k
     from src.generator import format_answer
 
     detail = []
-    rouge_all, kf_all, refusals = [], [], 0
+    items = []
     for start in range(0, len(rows), batch_size):
         batch = rows[start:start + batch_size]
         questions = [r['pertanyaan'] for r in batch]
@@ -163,10 +141,12 @@ def evaluate_generation(retriever, rows, generator=None, top_k=None, batch_size=
             r = _rouge_l(ref, ans)
             kf = _key_fact_accuracy(row.get('kunci_fakta'), ans)
             ref_flag = is_refusal(ans)
-            refusals += 1 if ref_flag else 0
-            rouge_all.append(r)
-            if kf is not None:
-                kf_all.append(kf)
+            items.append({
+                'reference': ref,
+                'prediction': ans,
+                'kunci_fakta': row.get('kunci_fakta'),
+                'expect_refusal': False,
+            })
             detail.append({'id': row.get('id') or row['pertanyaan'][:40],
                            'pertanyaan': row['pertanyaan'],
                            'jawaban': ans,
@@ -175,13 +155,8 @@ def evaluate_generation(retriever, rows, generator=None, top_k=None, batch_size=
                            'key_fact': None if kf is None else round(kf, 3),
                            'refusal': ref_flag})
 
-    n = max(len(rouge_all), 1)
-    report = {
-        'rougeL': round(float(np.mean(rouge_all)) if rouge_all else 0.0, 4),
-        'key_fact_accuracy': round(float(np.mean(kf_all)) if kf_all else 0.0, 4),
-        'refusal_rate': round(refusals / n, 4),
-        'n': len(rouge_all),
-    }
+    report = summarize_generation(items)
+    report['quality_score'] = quality_score(report)
     return report, detail
 
 
