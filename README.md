@@ -152,7 +152,7 @@ SFT) supaya konteks dan pasangan tanya-jawab ikut mencakup isi baru.
 Konteks tiap pasangan SFT diambil ulang dari retriever, jadi data baru
 ikut memengaruhi training walau pasangan tanya-jawab-nya tetap sama.
 
-### Knowledge base (1.571 pasang tanya-jawab)
+### Knowledge base (1.579 pasang tanya-jawab)
 
 `data/processed/knowledge_base.csv` berisi 1.571 pasangan tanya-jawab UINSA
 (142 sumber: MyUINSA, UINSA, Pedoman Akademik, Digital Library, Perpustakaan,
@@ -164,7 +164,7 @@ python scripts/import_knowledge_base.py
 
 | Keluaran | Isi |
 |---|---|
-| `data/processed/qa_kb.jsonl` | 1.571 pasang QA (skema `qa_curated.jsonl`) → sumber dataset SFT tambahan |
+| `data/processed/qa_kb.jsonl` | 1.579 pasang QA (skema `qa_curated.jsonl`) → sumber dataset SFT tambahan |
 | `data/raw/kb_corpus.csv` | 1.571 dokumen (satu per pasang tanya-jawab, URL `kb://<id>`) → sumber korus tersendiri |
 
 Knowledge base **bukan** hanya teks jawaban: setiap pasang menjadi dokumen
@@ -293,7 +293,7 @@ Kode: `scripts/build_qa_sft.py`.
 
 Pasangan tanya-jawab bersumber dari **QA terkurasi LLM** (307 pasangan yang
 sudah diverifikasi faktualnya pada versi sebelumnya) dan **knowledge base**
-(1.571 pasang, `data/processed/qa_kb.jsonl`). Yang di-*rebuild* adalah
+(1.579 pasang, `data/processed/qa_kb.jsonl`). Yang di-*rebuild* adalah
 **konteksnya**: konteks diambil ulang dari retriever hybrid yang sama dengan
 saat inferensi, sehingga pola latih identik dengan pola pakai.
 
@@ -303,7 +303,7 @@ sampel** (1.744 latih / 308 evaluasi). Rincian per sumber:
 | Sumber | Pasangan | Grounded | Dibuang |
 |---|---|---|---|
 | QA terkurasi | 307 | 270 | 37 |
-| Knowledge base | 1.571 | 1.536 | 35 |
+| Knowledge base | 1.579 | 1.536 | 35 |
 
 Baris knowledge base yang tidak punya `sumber_url` memakai pencarian anchor
 langsung ke seluruh korpus (BM25 + pencocokan kunci fakta) saat grounding
@@ -543,6 +543,46 @@ Tiga tab:
    sumber, unduh sebagai CSV.
 3. **Evaluasi** — jalankan metrik retrieval + generation langsung dari UI.
 
+### Fallback: menjawab tanpa training ulang
+
+Kode: `src/fallback.py`, `data/processed/core_facts.txt`.
+
+Tiga lapis, dipanggil berurutan di `src/pipeline.py`:
+
+| Lapis | Mekanisme | Efek |
+|---|---|---|
+| **A. KB direct match** | Pertanyaan dicocokkan dengan kolom `pertanyaan` knowledge base (token kanonik + alias + penalti beda topik). Kalau cocok kuat, jawaban kurasi dipakai **tanpa memanggil model**. | Tidak pernah meleset karena retrieval |
+| **B. Fakta inti** | Blok facts resmi UINSA (2.111 karakter) selalu disisipkan di depan konteks retrieval. | Model punya jangkar walau retrieval gagal |
+| **C. Saran pertanyaan** | Saat jawaban tetap ditolak, tawarkan 3 pertanyaan KB terdekat. | Penolakan tidak buntu |
+
+Pencocokan memakai token kanonik (`UINSA` ≡ `UIN Sunan Ampel` ≡ `UINSA
+Surabaya`), aturan intent (tokoh/inspirasi, akreditasi, kelebihan, twin
+towers), dan penalti bila topik pertanyaan tidak disebut entry (`Fasilitas
+... Fakultas Dakwah` ≠ `Prodi ... Fakultas Dakwah`). Ambang di `src/config.py`:
+`KB_MATCH_MIN` 0,70 · `KB_MATCH_STRONG` 0,78 · `KB_MIN_COVERAGE` 0,75.
+
+Pengukuran (`scripts/check_fallback.py`,
+`scripts/check_fallback_falsepositive.py`):
+
+| Uji | Hasil |
+|---|---|
+| 10 soal uji (5 yang tadinya gagal) | 10/10 tertangkap, entry benar |
+| 307 pertanyaan QA kurasi | 1 (0,3%) masuk jalur KB |
+| 60 soal simulasi UAS | 6 (10%) masuk jalur KB |
+| 7 pertanyaan di luar domain UINSA | 0 tertangkap |
+
+Rebuild setelah mengubah knowledge base (perubahan lokal, tanpa GPU):
+
+```bash
+python scripts/add_kb_entries.py          # entri baru (idempoten)
+python scripts/import_knowledge_base.py    # -> qa_kb.jsonl + kb_corpus.csv
+python scripts/build_chunks.py --extra-csv data/raw/kb_corpus.csv
+python scripts/build_index.py --force --no-dense   # BM25, ~5 dtk
+```
+
+Padded dense tetap harus dibangun ulang di Colab bila korpus berubah
+(`dense_embeddings.npy` masih berisi 43.053 chunk dari korpus lama).
+
 ### Panel transparansi RAG
 
 Di bawah tiap jawaban ada expander **"Lihat Konteks & Skor Retrieval"** yang
@@ -627,7 +667,7 @@ D:\Aziz\UINSA-GPT\
     │   ├── processed\uinsa_chunks.jsonl     # 47.887 chunk (portal + knowledge base)
     │   ├── processed\bm25_index.pkl         # indeks BM25
     │   ├── processed\qa_curated.jsonl       # 307 QA terkurasi
-    │   ├── processed\qa_kb.jsonl            # 1.571 QA knowledge base
+    │   ├── processed\qa_kb.jsonl            # 1.579 QA knowledge base
     │   ├── processed\knowledge_base.csv     # sumber knowledge base asli
     │   ├── dataset_sft\train_qa.jsonl        # 1.744 sampel ChatML
     │   ├── dataset_sft\eval_qa.jsonl         # 308 sampel ChatML

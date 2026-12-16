@@ -13,13 +13,17 @@ def format_context(chunks, max_chars: int = None) -> str:
     max_chars = C.MAX_CTX_CHARS if max_chars is None else max_chars
     blocks = []
     for i, c in enumerate(chunks, start=1):
+        batas = max_chars
         if isinstance(c, dict):
             text = c.get('text') or c.get('teks') or ''
             url = c.get('url') or c.get('sumber_url') or ''
             title = c.get('title') or ''
+            # Chunk boleh punya batas sendiri (blok fakta inti lebih panjang
+            # daripada chunk retrieval biasa).
+            batas = c.get('max_chars') or max_chars
         else:
             text, url, title = str(c), '', ''
-        text = ' '.join(str(text).split())[:max_chars]
+        text = ' '.join(str(text).split())[:batas]
         head = '[%d] (Sumber: %s)' % (i, url or 'dokumen resmi UINSA')
         if title:
             head += ' Judul: %s' % title

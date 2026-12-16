@@ -25,6 +25,7 @@ POLA = [
     'data/processed/*.jsonl',
     'data/processed/uinsa_chunks.jsonl',
     'data/processed/*.csv',
+    'data/processed/*.txt',
     'data/dataset_sft/*.jsonl',
     'data/uas_sim/*.csv',
     'data/raw/*.csv',

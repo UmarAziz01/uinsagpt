@@ -18,7 +18,6 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
 from src import config as C  # noqa: E402
-from src.generator import format_answer  # noqa: E402
 from src.pipeline import UinsaGPT  # noqa: E402
 
 st.set_page_config(page_title='UINSAGPT v3', layout='wide')
@@ -75,7 +74,14 @@ bot = UinsaGPT(retriever=retriever, generator=None)
 
 
 def get_generator():
-    return load_generator(base_model, lora_dir, device)
+    """Muat model sekali lalu dipakai ulang (cache Streamlit)."""
+    try:
+        return load_generator(base_model, lora_dir, device)
+    except Exception as e:
+        st.warning('Model tidak bisa dimuat (%s). Chatter tetap jalan: jawaban '
+                   'diambil dari knowledge base UINSA, dan pertanyaan lain '
+                   'dijawab dari potongan dokumen yang ditemukan.' % str(e)[:120])
+        return None
 
 
 tab_chat, tab_uas, tab_eval = st.tabs(['Chat', 'Mode UAS (batch)', 'Evaluasi'])
@@ -92,14 +98,18 @@ with tab_chat:
             st.markdown(q)
         with st.chat_message('assistant'):
             with st.spinner('Mencari konteks dan menyusun jawaban...'):
-                hits = bot.retriever.search(q)
-                ctx = [h['chunk'] for h in hits[:top_k]]
-                answer = get_generator().generate(q, ctx, num_beams=beams)
-                answer = format_answer(answer, ctx)
+                gen = get_generator()
+                bot.generator = gen
+                hasil = bot.ask(q, top_k_context=top_k, num_beams=beams)
+                answer = hasil['answer']
             st.markdown(answer)
+            if hasil['route'] == 'kb':
+                st.info('Dijawab langsung dari knowledge base UINSA (%s), '
+                        'tanpa memakai model.' % hasil['kb_match'].entry['id'])
             if show_src:
                 with st.expander('Lihat Konteks & Skor Retrieval'):
                     st.caption('RRF = 1/(60+rank BM25) + 1/(60+rank dense)')
+                    hits = hasil['sources']
                     for i, h in enumerate(hits[:top_k], start=1):
                         c = h['chunk']
                         st.markdown('**[%d] %s**' % (i, c.get('title') or '-'))
@@ -131,16 +141,17 @@ with tab_uas:
             st.stop()
 
         gen = get_generator()
-        hits_all = retriever.search_batch(qs, k=top_k)
-        ctxs = [[h['chunk'] for h in hits[:top_k]] for hits in hits_all]
+        bot.generator = gen
         bar = st.progress(0.0)
-        answers = []
-        for i, (qq, cx) in enumerate(zip(qs, ctxs)):
-            answers.append(gen.generate(qq, cx, num_beams=beams))
+        rows = []
+        for i, qq in enumerate(qs):
+            hasil = bot.ask(qq, top_k_context=top_k, num_beams=beams)
+            sumber = ', '.join(sorted({h['chunk'].get('url', '')
+                                       for h in hasil['sources'][:2]}))
+            rows.append({'no': i + 1, 'pertanyaan': qq, 'jawaban': hasil['answer'],
+                         'sumber': sumber,
+                         'jalur': 'knowledge base' if hasil['route'] == 'kb' else 'RAG'})
             bar.progress((i + 1) / len(qs))
-        rows = [{'no': i + 1, 'pertanyaan': qq, 'jawaban': a,
-                 'sumber': ', '.join(sorted({h['chunk'].get('url', '') for h in hits[:2]}))}
-                for i, (qq, a, hits) in enumerate(zip(qs, answers, hits_all))]
         df = pd.DataFrame(rows)
         dataframe(df)
         st.download_button('Unduh jawaban (CSV)',

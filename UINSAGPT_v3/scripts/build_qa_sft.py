@@ -21,6 +21,7 @@ import numpy as np
 sys.path.append(str(Path(__file__).resolve().parents[1]))
 
 from src import config as C  # noqa: E402
+from src.fallback import FallbackEngine  # noqa: E402
 from src.prompt_template import format_context  # noqa: E402
 from src.retriever import HybridRetriever, load_chunks  # noqa: E402
 
@@ -184,6 +185,9 @@ def build_dataset(qa_path=None, out_dir=None, train_ratio=0.85, seed=42,
         chunks_by_url.setdefault(c['url'], []).append(c)
 
     retriever = HybridRetriever(chunks=chunks, use_dense=use_dense)
+    # Blok fakta inti selalu ada di konteks saat inferensi, jadi harus ada
+    # juga di konteks latih agar pola latih dan pakai sama.
+    core = FallbackEngine().core_chunk()
     questions = [r['pertanyaan'] for r in rows]
     hits_batch = retriever.search_batch(questions, k=max(top_k_context + 2, 5))
 
@@ -194,7 +198,7 @@ def build_dataset(qa_path=None, out_dir=None, train_ratio=0.85, seed=42,
     konteks_per_sampel = []
     for r, hits in zip(rows, hits_batch):
         ctx = [h['chunk'] for h in hits[:top_k_context]]
-        konteks = format_context(ctx)
+        konteks = format_context(([core] if core else []) + ctx)
         grounding = _grounding_score(r.get('kunci_fakta'), konteks)
 
         if grounding < C.GROUNDING_MIN:
@@ -207,7 +211,7 @@ def build_dataset(qa_path=None, out_dir=None, train_ratio=0.85, seed=42,
                 anchor = _anchor_from_corpus(r, retriever, chunks)
             if anchor is not None and anchor not in ctx:
                 ctx = ctx[:top_k_context - 1] + [anchor]
-                konteks = format_context(ctx)
+                konteks = format_context(([core] if core else []) + ctx)
                 grounding = _grounding_score(r.get('kunci_fakta'), konteks)
                 laporan['anchored'] += 1
 
@@ -258,7 +262,8 @@ def build_dataset(qa_path=None, out_dir=None, train_ratio=0.85, seed=42,
         url_b = konteks_per_sampel[j][0].get('url', '')
         if not url_b or url_a == url_b:
             continue
-        konteks = format_context(konteks_per_sampel[j][:top_k_context])
+        konteks = format_context(([core] if core else []) +
+                                 konteks_per_sampel[j][:top_k_context])
         user = 'Konteks Dokumen:\n%s\n\nPertanyaan: %s' % (konteks, a['question'])
         samples.append(_sample(
             [{'role': 'system', 'content': SYSTEM_PROMPT},

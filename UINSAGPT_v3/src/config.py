@@ -34,6 +34,8 @@ SFT_ALL = DATASET_SFT / 'all_qa.jsonl'
 QA_CURATED = PROCESSED / 'qa_curated.jsonl'
 QA_ALL = PROCESSED / 'qa_all.jsonl'
 UAS_SIM_CSV = UAS_SIM / 'uas_simulasi.csv'
+KB_CSV = PROCESSED / 'knowledge_base.csv'
+CORE_FACTS = PROCESSED / 'core_facts.txt'
 
 LORA_DIR = MODELS / 'qwen25-3b-uinsa-lora'
 BASE_MODEL = 'Qwen/Qwen2.5-3B-Instruct'
@@ -74,6 +76,19 @@ REFUSAL_ANSWER = (
     'mahasiswa baru, UKT, beasiswa, atau layanan kampus UINSA.'
 )
 REFUSAL_MARKER = 'tidak ditemukan dalam dokumen resmi UINSA'
+
+# --------------------------------------------------------------- fallback ----
+# Fallback membuat sistem tetap menjawab tanpa training ulang: jawaban
+# diambil langsung dari knowledge base (Lapis A), fakta inti selalu
+# disisipkan ke konteks (Lapis B), dan penolakan diberi saran pertanyaan
+# (Lapis C).
+USE_FALLBACK = True
+KB_MATCH_MIN = 0.70       # skor minimum agar jawaban KB dipakai langsung
+KB_MATCH_STRONG = 0.78    # di atas ini, retrieval diabaikan sepenuhnya
+KB_MIN_COVERAGE = 0.75    # fraksi isi pertanyaan yang harus cocok, agar
+                          # jawaban takmirip tidak dipakai
+CORE_FACTS_MAX_CHARS = 1800   # batas karakter blok fakta inti di prompt
+REFUSAL_SUGGESTIONS = True    # tawarkan pertanyaan terdekat saat menolak
 
 # --------------------------------------------------------------- SFT ------
 REFUSAL_RATIO = 0.12     # blueprint: 10-15% sampel negatif
